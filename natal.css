@@ -120,18 +120,18 @@ header.is-compact {
 
 header .stickers .hat-wrapper .santa-hat {
     position: absolute;
-    top: -28%;
-    left: 20%;
+    top: -32%;
+    left: 24%;
     width: 64%;
     height: auto;
-    transform: rotate(-8deg);
+    transform: rotate(8deg);
     pointer-events: none;
 }
 
 header .stickers .hat-wrapper:last-child .santa-hat {
-    top: -32%;
-    left: 24%;
-    transform: rotate(8deg);
+    top: -28%;
+    left: 20%;
+    transform: rotate(-8deg);
 }
 
 /* =====================
