@@ -7,6 +7,7 @@
     const MONTHS_SHORT = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
     const MONTHS_LONG = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
+    const header = document.querySelector('header');
     const grid = document.getElementById('card-grid');
     const template = document.getElementById('card-template');
     const countLabel = document.getElementById('photo-count');
@@ -190,6 +191,27 @@
         const span = document.createElement('span');
         span.textContent = text;
         return span.innerHTML;
+    }
+
+    // =====================
+    // Cabeçalho compacto ao rolar
+    // =====================
+    //
+    // Encolhe depois de COMPACT_AT px e só volta ao normal perto do topo. Encolher
+    // aumenta a grade e diminui o quanto dá para rolar; por isso só encolhe se
+    // sobrar rolagem (COMPACT_MIN_SCROLL), senão ficaria pulando entre os dois.
+
+    const COMPACT_AT = 64;
+    const EXPAND_AT = 8;
+    const COMPACT_MIN_SCROLL = 320;
+
+    function updateHeader() {
+        const compact = header.classList.contains('is-compact');
+        if (compact) {
+            if (grid.scrollTop <= EXPAND_AT) header.classList.remove('is-compact');
+        } else if (grid.scrollTop > COMPACT_AT && grid.scrollHeight - grid.clientHeight > COMPACT_MIN_SCROLL) {
+            header.classList.add('is-compact');
+        }
     }
 
     // =====================
@@ -608,6 +630,7 @@
     updateTokenField();
     updateSortButton();
     sortButton.addEventListener('click', toggleSort);
+    grid.addEventListener('scroll', updateHeader, { passive: true });
     descInput.addEventListener('input', updateCounter);
     forgetTokenButton.addEventListener('click', () => {
         forgetToken();

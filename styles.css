@@ -80,29 +80,34 @@ header {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 48px 16px 24px;
+    gap: 8px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
     text-align: center;
+    transition: gap 0.3s, padding 0.3s;
 }
 
 header .stickers {
     display: flex;
     align-items: flex-end;
     gap: 8px;
+    transition: margin 0.3s, transform 0.3s;
 }
 
 header .stickers img {
     display: block;
-    width: 72px;
-    height: 72px;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
+    transition: width 0.3s, height 0.3s;
 }
 
 header .title {
     font-family: 'Silkscreen', monospace;
     font-weight: 700;
-    font-size: 48px;
+    font-size: 40px;
     line-height: 1;
+    padding-top: 4px; /* o fundo em degradê precisa cobrir o acento do Ó */
+    transition: font-size 0.3s, transform 0.3s;
     background: linear-gradient(90deg, var(--pink-deep) 0%, var(--magenta) 32%, var(--rose) 56%, var(--yellow) 80%, var(--lime) 100%);
     -webkit-background-clip: text;
     background-clip: text;
@@ -112,9 +117,44 @@ header .title {
 header .names {
     font-family: 'Dancing Script', cursive;
     font-weight: 700;
-    font-size: 32px;
+    font-size: 24px;
     line-height: 1;
     color: var(--red);
+    transition: font-size 0.3s, opacity 0.2s;
+}
+
+/* Compacto (a grade rolou): figurinhas pequenas ao lado do título, sem os nomes.
+   O lado a lado é feito com margin e transform para a troca ser animada. */
+header.is-compact {
+    gap: 0;
+    padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+}
+
+header.is-compact .stickers {
+    margin-bottom: -32px;
+    transform: translateX(-80px);
+}
+
+header.is-compact .stickers img {
+    width: 32px;
+    height: 32px;
+}
+
+header.is-compact .title {
+    font-size: 24px;
+    transform: translateX(40px);
+}
+
+header.is-compact .names {
+    font-size: 0;
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header,
+    header * {
+        transition: none !important;
+    }
 }
 
 main {
@@ -134,7 +174,7 @@ main {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding-top: 24px;
+    padding-top: 8px;
 }
 
 .gallery-header {
@@ -955,9 +995,10 @@ textarea::placeholder {
     display: none !important;
 }
 
-/* Tablet */
-@media (min-width: 768px) {
+/* Cabeçalho grande: só em telas largas e altas (o iPhone deitado fica com o pequeno) */
+@media (min-width: 768px) and (min-height: 600px) {
     header {
+        gap: 12px;
         padding: 64px 32px 32px;
     }
 
@@ -974,12 +1015,15 @@ textarea::placeholder {
         font-size: 40px;
     }
 
-    body {
-        --gutter: 32px;
-    }
-
     .gallery {
         padding-top: 32px;
+    }
+}
+
+/* Tablet */
+@media (min-width: 768px) {
+    body {
+        --gutter: 32px;
     }
 
     .card-grid {
