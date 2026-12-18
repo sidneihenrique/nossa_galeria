@@ -11,4 +11,7 @@ window.GALERIA_CONFIG = {
     // Fotos maiores que isso (lado maior, em px) são reduzidas antes do envio.
     maxImageSide: 2048,
     jpegQuality: 0.86,
+
+    // Vídeos vão sem redução; maiores que isso (em MB) são recusados.
+    maxVideoSizeMb: 50,
 };

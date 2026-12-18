@@ -16,7 +16,8 @@
 
     const form = document.getElementById('upload-form');
     const fileInput = form.elements.foto;
-    const preview = document.getElementById('dropzone-preview');
+    const imagePreview = document.getElementById('dropzone-preview');
+    const videoPreview = document.getElementById('dropzone-video');
     const dropzoneTitle = document.getElementById('dropzone-title');
     const dropzoneHint = document.getElementById('dropzone-hint');
     const sameDescLabel = document.getElementById('same-desc');
@@ -98,9 +99,14 @@
                 if (response.ok) info = parseInfoText(await response.text());
             } catch (error) { /* mostra a foto mesmo sem o .txt */ }
 
+            // Cada entrada tem "imagem" ou "video"
+            const file = entry.video || entry.imagem;
+
             return {
                 name: entry.info.replace(/\.txt$/, ''),
-                image: `./uploads/${encodeURIComponent(entry.imagem)}`,
+                src: `./uploads/${encodeURIComponent(file)}`,
+                isVideo: Boolean(entry.video),
+                extension: fileExtension(file) || 'jpg',
                 // Sem data no .txt, usa o dia da publicação (início do nome)
                 date: info.date || entry.info.slice(0, 10),
                 description: info.description,
@@ -151,11 +157,44 @@
             countLabel.textContent = '0 fotos';
         } else {
             const oldest = parseIsoDate(photos[photos.length - 1].date);
-            const total = photos.length === 1 ? '1 foto' : `${photos.length} fotos`;
-            countLabel.textContent = oldest
+            const videos = photos.filter((photo) => photo.isVideo).length;
+            const total = countText(photos.length - videos, videos, ' · ');
+            // Com vídeos o texto já fica comprido, então sai o "desde"
+            countLabel.textContent = oldest && !videos
                 ? `${total} · desde ${MONTHS_SHORT[oldest.getMonth()]} ${oldest.getFullYear()}`
                 : total;
         }
+    }
+
+    // "3 fotos · 1 vídeo", "2 vídeos", "1 foto"…
+    function countText(photoCount, videoCount, separator) {
+        const parts = [];
+        if (photoCount) parts.push(photoCount === 1 ? '1 foto' : `${photoCount} fotos`);
+        if (videoCount) parts.push(videoCount === 1 ? '1 vídeo' : `${videoCount} vídeos`);
+        return parts.join(separator);
+    }
+
+    const fileExtension = (name) => (/\.(\w+)$/.exec(name) || ['', ''])[1].toLowerCase();
+
+    // Vídeo parado no primeiro quadro (#t=0.1 faz o iPhone desenhar a imagem)
+    function createVideoThumb(src) {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        video.src = `${src}#t=0.1`;
+        return video;
+    }
+
+    // Copia o quadro para a tira de miniaturas do Fancybox (que também usa como capa)
+    function setVideoPoster(link, video) {
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 320;
+            canvas.height = Math.round(320 * video.videoHeight / video.videoWidth);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            link.dataset.thumbSrc = canvas.toDataURL('image/jpeg', 0.7);
+        } catch (error) { /* fica sem miniatura */ }
     }
 
     function createCard(photo, number) {
@@ -169,15 +208,29 @@
         card.querySelectorAll('.flip-button').forEach((label) => label.setAttribute('for', id));
 
         const link = card.querySelector('.photo');
-        link.href = photo.image;
+        link.href = photo.src;
         link.dataset.caption = escapeHtml(dateText ? `${dateText} — ${description}` : description);
         // Nome do arquivo baixado: nos-dois-2026-10-09_10-50-19-865.jpg
-        const extension = (/\.(\w+)$/.exec(photo.image) || [, 'jpg'])[1];
-        link.dataset.downloadFilename = `nos-dois-${photo.date}_${photo.name.slice(11)}.${extension}`;
+        link.dataset.downloadFilename = `nos-dois-${photo.date}_${photo.name.slice(11)}.${photo.extension}`;
 
         const img = card.querySelector('img');
-        img.src = photo.image;
-        img.alt = photo.description || `Foto de ${dateText}`;
+        if (photo.isVideo) {
+            link.dataset.type = 'html5video';
+            link.setAttribute('aria-label', `Assistir vídeo: ${photo.description || dateText}`);
+
+            const badge = document.createElement('span');
+            badge.className = 'play-badge';
+            const icon = document.createElement('ion-icon');
+            icon.setAttribute('name', 'play');
+            badge.append(icon);
+
+            const video = createVideoThumb(photo.src);
+            video.addEventListener('loadeddata', () => setVideoPoster(link, video), { once: true });
+            img.replaceWith(video, badge);
+        } else {
+            img.src = photo.src;
+            img.alt = photo.description || `Foto de ${dateText}`;
+        }
 
         card.querySelector('.weekday').textContent = date ? WEEKDAYS[date.getDay()] : '';
         card.querySelector('.date').textContent = dateText;
@@ -230,20 +283,52 @@
     }
 
     const MAX_FILES = 20;
+    const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+    const VIDEO_EXTENSIONS = { 'video/mp4': 'mp4', 'video/x-m4v': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' };
     let selectionUrls = [];
 
-    // Prévia da primeira foto dentro do campo e, com várias, a lista de descrições por foto
+    const isVideoFile = (file) => file.type.startsWith('video/')
+        || (!file.type && ['mp4', 'm4v', 'mov', 'webm'].includes(fileExtension(file.name)));
+
+    // Alguns celulares não informam o tipo do arquivo: aí vale a extensão do nome
+    function videoExtension(file) {
+        if (file.type) return VIDEO_EXTENSIONS[file.type];
+        const extension = fileExtension(file.name);
+        return extension === 'm4v' ? 'mp4' : extension;
+    }
+
+    // Problema na seleção (texto para mostrar) ou '' se estiver tudo certo
+    function selectionProblem(files) {
+        if (files.length > MAX_FILES) return `Escolha no máximo ${MAX_FILES} arquivos por vez.`;
+        const tooBig = files.find((file) => isVideoFile(file) && file.size > config.maxVideoSizeMb * 1024 * 1024);
+        if (tooBig) {
+            const size = Math.ceil(tooBig.size / 1024 / 1024);
+            return `O vídeo ${tooBig.name} tem ${size} MB e o limite é ${config.maxVideoSizeMb} MB. Corte um trecho ou diminua a qualidade.`;
+        }
+        return '';
+    }
+
+    function clearPreview() {
+        [imagePreview, videoPreview].forEach((element) => {
+            element.hidden = true;
+            element.removeAttribute('src');
+        });
+        videoPreview.load(); // solta o vídeo anterior
+    }
+
+    // Prévia do primeiro arquivo dentro do campo e, com vários, a lista de descrições
     function updateSelection() {
         selectionUrls.forEach((url) => URL.revokeObjectURL(url));
-        preview.removeAttribute('src');
-        preview.hidden = true;
+        clearPreview();
         perPhotoList.replaceChildren();
 
         const files = Array.from(fileInput.files);
         selectionUrls = files.map((file) => URL.createObjectURL(file));
 
         if (files.length) {
-            preview.src = selectionUrls[0];
+            const isVideo = isVideoFile(files[0]);
+            const preview = isVideo ? videoPreview : imagePreview;
+            preview.src = isVideo ? `${selectionUrls[0]}#t=0.1` : selectionUrls[0];
             preview.hidden = false;
         }
 
@@ -251,24 +336,34 @@
             const item = document.createElement('div');
             item.className = 'photo-description';
 
-            const thumb = document.createElement('img');
-            thumb.src = url;
-            thumb.alt = `Foto ${index + 1}`;
+            const isVideo = isVideoFile(files[index]);
+            const label = `${isVideo ? 'Vídeo' : 'Foto'} ${index + 1}`;
+            let thumb;
+            if (isVideo) {
+                thumb = createVideoThumb(url);
+                thumb.setAttribute('aria-label', label);
+            } else {
+                thumb = document.createElement('img');
+                thumb.src = url;
+                thumb.alt = label;
+            }
 
             const textarea = document.createElement('textarea');
             textarea.rows = 2;
             textarea.maxLength = 280;
-            textarea.placeholder = `Descrição da foto ${index + 1}`;
+            textarea.placeholder = `Descrição ${isVideo ? 'do vídeo' : 'da foto'} ${index + 1}`;
 
             item.append(thumb, textarea);
             perPhotoList.append(item);
         });
 
         const count = files.length;
-        dropzoneTitle.textContent = count > 1 ? `${count} fotos selecionadas` : 'Foto selecionada';
-        dropzoneHint.textContent = count > 1 ? `${count} fotos · toque para trocar` : 'Toque para trocar';
+        const videos = files.filter(isVideoFile).length;
+        const selected = countText(count - videos, videos, ' e ');
+        dropzoneTitle.textContent = `Escolhido: ${selected}`;
+        dropzoneHint.textContent = count > 1 ? `${selected} · toque para trocar` : 'Toque para trocar';
         sameDescLabel.hidden = count < 2;
-        showStatus(count > MAX_FILES ? `Escolha no máximo ${MAX_FILES} fotos por vez.` : '');
+        showStatus(selectionProblem(files));
         updateDescriptionMode();
     }
 
@@ -287,9 +382,11 @@
         }
     }
 
-    // Formato que o navegador não mostra (ex.: HEIC): fica só o aviso "Foto selecionada"
-    preview.addEventListener('error', () => {
-        if (preview.hasAttribute('src')) preview.hidden = true;
+    // Formato que o navegador não mostra (ex.: HEIC): fica só o aviso "Escolhido: 1 foto"
+    [imagePreview, videoPreview].forEach((element) => {
+        element.addEventListener('error', () => {
+            if (element.hasAttribute('src')) element.hidden = true;
+        });
     });
 
     function showStatus(message) {
@@ -335,11 +432,10 @@
     // Envio direto para o GitHub
     // =====================
     //
-    // Um único commit com a imagem, o .txt e o manifest.json atualizado,
+    // Um único commit com a imagem ou vídeo, o .txt e o manifest.json atualizado,
     // feito pela API do GitHub com a chave (token) salva neste aparelho.
 
     const TOKEN_KEY = 'galeria.githubToken';
-    const IMAGE_EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 
     function getToken() {
         try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (error) { return ''; }
@@ -394,7 +490,7 @@
         return new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.slice(reader.result.indexOf(',') + 1));
-            reader.onerror = () => reject(new Error('Não consegui ler a foto.'));
+            reader.onerror = () => reject(new Error('Não consegui ler o arquivo.'));
             reader.readAsDataURL(blob);
         });
     }
@@ -415,12 +511,12 @@
         }
     }
 
-    // items: [{ name, image, extension, infoText }] — todas as fotos vão no mesmo commit
+    // items: [{ name, media, isVideo, extension, infoText }] — tudo vai no mesmo commit
     async function uploadToGithub(token, items, onProgress = () => {}) {
         const { branch, uploadsPath } = config.github;
         const files = items.map((item) => ({
             ...item,
-            imageFile: `${item.name}.${item.extension}`,
+            mediaFile: `${item.name}.${item.extension}`,
             infoFile: `${item.name}.txt`,
         }));
 
@@ -428,13 +524,14 @@
             onProgress(index + 1, files.length);
             const blob = await github(token, '/git/blobs', {
                 method: 'POST',
-                body: JSON.stringify({ content: await blobToBase64(file.image), encoding: 'base64' }),
+                body: JSON.stringify({ content: await blobToBase64(file.media), encoding: 'base64' }),
             });
             file.blobSha = blob.sha;
         }
 
         const names = files.map((file) => file.name);
-        const message = (files.length === 1 ? 'Adiciona 1 foto' : `Adiciona ${files.length} fotos`) + `\n\n${names.join('\n')}`;
+        const videos = files.filter((file) => file.isVideo).length;
+        const message = `Adiciona ${countText(files.length - videos, videos, ' e ')}\n\n${names.join('\n')}`;
 
         // Se alguém publicar ao mesmo tempo, o branch anda e a gente refaz o commit em cima
         for (let attempt = 1; ; attempt++) {
@@ -445,7 +542,7 @@
             const manifest = await readRemoteManifest(token, head);
             const newInfos = new Set(files.map((file) => file.infoFile));
             manifest.fotos = manifest.fotos.filter((entry) => !newInfos.has(entry.info));
-            files.forEach((file) => manifest.fotos.push({ imagem: file.imageFile, info: file.infoFile }));
+            files.forEach((file) => manifest.fotos.push({ [file.isVideo ? 'video' : 'imagem']: file.mediaFile, info: file.infoFile }));
             manifest.fotos.sort((a, b) => b.info.localeCompare(a.info));
 
             const tree = await github(token, '/git/trees', {
@@ -454,7 +551,7 @@
                     base_tree: commit.tree.sha,
                     tree: [
                         ...files.flatMap((file) => [
-                            { path: `${uploadsPath}/${file.imageFile}`, mode: '100644', type: 'blob', sha: file.blobSha },
+                            { path: `${uploadsPath}/${file.mediaFile}`, mode: '100644', type: 'blob', sha: file.blobSha },
                             { path: `${uploadsPath}/${file.infoFile}`, mode: '100644', type: 'blob', content: file.infoText },
                         ]),
                         { path: `${uploadsPath}/manifest.json`, mode: '100644', type: 'blob', content: JSON.stringify(manifest, null, 4) + '\n' },
@@ -485,23 +582,24 @@
 
         const files = Array.from(fileInput.files);
         if (!files.length) {
-            showStatus('Escolha uma foto primeiro.');
+            showStatus('Escolha uma foto ou vídeo primeiro.');
             return;
         }
-        if (files.length > MAX_FILES) {
-            showStatus(`Escolha no máximo ${MAX_FILES} fotos por vez.`);
+        const problem = selectionProblem(files);
+        if (problem) {
+            showStatus(problem);
             return;
         }
 
         const isoDate = todayToggle.checked ? toIsoDate(new Date()) : dateInput.value;
         if (!parseIsoDate(isoDate)) {
-            showStatus('Escolha a data da foto ou marque "Hoje".');
+            showStatus('Escolha a data ou marque "Hoje".');
             return;
         }
 
         const token = getToken() || tokenInput.value.trim();
         if (!token) {
-            showStatus('Cole a chave do GitHub para guardar fotos por aqui.');
+            showStatus('Cole a chave do GitHub para guardar por aqui.');
             return;
         }
 
@@ -517,12 +615,12 @@
 
             for (const [index, file] of files.entries()) {
                 if (total > 1) saveButton.textContent = `Preparando ${index + 1}/${total}…`;
-                const image = await prepareImage(file);
-                const extension = IMAGE_EXTENSIONS[image.type];
+                const isVideo = isVideoFile(file);
+                const media = isVideo ? file : await prepareImage(file);
+                const extension = isVideo ? videoExtension(file) : IMAGE_EXTENSIONS[media.type];
                 if (!extension) {
-                    throw new Error(total > 1
-                        ? `A foto ${index + 1} está num formato não suportado (use JPG, PNG, WEBP ou GIF).`
-                        : 'Formato de imagem não suportado (use JPG, PNG, WEBP ou GIF).');
+                    const formats = isVideo ? 'MP4, MOV ou WEBM' : 'JPG, PNG, WEBP ou GIF';
+                    throw new Error(`O arquivo ${file.name} está num formato não suportado (use ${formats}).`);
                 }
 
                 const description = (perPhoto ? perPhotoInputs[index].value : descInput.value).trim();
@@ -530,7 +628,8 @@
                     // 1 ms de diferença entre elas; a primeira escolhida fica com o horário mais
                     // recente, para aparecer primeiro entre fotos do mesmo dia
                     name: timestampName(new Date(publishedAt + (total - 1 - index))),
-                    image,
+                    media,
+                    isVideo,
                     extension,
                     description,
                     infoText: buildInfoText(isoDate, description),
@@ -544,7 +643,14 @@
 
             // Mostra na hora; para todo mundo aparece quando o GitHub Pages atualizar
             items.forEach((item) => {
-                photos.push({ name: item.name, image: URL.createObjectURL(item.image), date: isoDate, description: item.description });
+                photos.push({
+                    name: item.name,
+                    src: URL.createObjectURL(item.media),
+                    isVideo: item.isVideo,
+                    extension: item.extension,
+                    date: isoDate,
+                    description: item.description,
+                });
             });
             render();
 
@@ -553,9 +659,8 @@
             updateCounter();
             updateTokenField();
             location.hash = '';
-            showToast(total > 1
-                ? `${total} fotos guardadas! Em alguns minutos elas aparecem no site para todo mundo.`
-                : 'Foto guardada! Em alguns minutos ela aparece no site para todo mundo.');
+            const videos = items.filter((item) => item.isVideo).length;
+            showToast(`Guardado: ${countText(total - videos, videos, ' e ')}! Em alguns minutos aparece no site para todo mundo.`);
         } catch (error) {
             if ([401, 403, 404].includes(error.status)) {
                 forgetToken();
@@ -564,7 +669,7 @@
             showStatus(error.message);
         } finally {
             saveButton.disabled = false;
-            saveButton.textContent = 'Guardar foto';
+            saveButton.textContent = 'Guardar';
         }
     }
 
@@ -615,6 +720,33 @@
             music.pause();
         }
     });
+
+    // Enquanto um vídeo toca no Fancybox a música para; volta quando ele é pausado,
+    // termina ou é fechado (só se ela estava tocando antes).
+    let musicWaitingForVideo = false;
+    let playingVideo = null;
+
+    function resumeMusicAfterVideo(event) {
+        // Arrastar a barra do vídeo pausa e toca de novo: espera um pouco para confirmar
+        setTimeout(() => {
+            if (playingVideo !== event.target || !event.target.paused) return;
+            playingVideo = null;
+            if (musicWaitingForVideo) playMusic();
+            musicWaitingForVideo = false;
+        }, 400);
+    }
+
+    document.addEventListener('play', (event) => {
+        const video = event.target;
+        if (!video.matches('.fancybox__container video')) return;
+        playingVideo = video;
+        if (!music.paused) {
+            musicWaitingForVideo = true;
+            music.pause();
+        }
+        // Direto no vídeo: ao fechar, ele sai da página antes de avisar que pausou
+        video.addEventListener('pause', resumeMusicAfterVideo);
+    }, true);
 
     if (!musicPausedByUser()) {
         playMusic();

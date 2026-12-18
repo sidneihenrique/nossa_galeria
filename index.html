@@ -120,12 +120,13 @@
                 </div>
 
                 <label class="dropzone">
-                    <input type="file" name="foto" accept="image/*" multiple required>
+                    <input type="file" name="foto" accept="image/*,video/*" multiple required>
                     <img class="dropzone-preview" id="dropzone-preview" alt="Prévia da foto escolhida" hidden>
+                    <video class="dropzone-preview" id="dropzone-video" aria-label="Prévia do vídeo escolhido" muted playsinline preload="metadata" hidden></video>
                     <div class="dropzone-empty">
                         <ion-icon name="camera-outline"></ion-icon>
-                        <strong>Escolher fotos</strong>
-                        <span>Toque para escolher uma ou várias da galeria ou câmera</span>
+                        <strong>Escolher fotos ou vídeos</strong>
+                        <span>Da galeria ou câmera · vídeos de até 50 MB</span>
                     </div>
                     <div class="dropzone-filled">
                         <ion-icon name="checkmark-circle"></ion-icon>
@@ -154,7 +155,7 @@
                     </div>
                     <label class="same-desc" id="same-desc" hidden>
                         <input type="checkbox" name="mesmaDescricao" checked>
-                        <span>Aplicar a mesma descrição para todas as fotos</span>
+                        <span>Aplicar a mesma descrição para todos</span>
                     </label>
                     <textarea name="descricao" rows="3" maxlength="280" placeholder="O que aconteceu nesse dia?"></textarea>
                     <div class="photo-descriptions" id="photo-descriptions" hidden></div>
@@ -162,7 +163,7 @@
 
                 <p class="form-status" id="form-status" role="alert" hidden></p>
 
-                <button type="submit" class="save-button">Guardar foto</button>
+                <button type="submit" class="save-button">Guardar</button>
                 <button type="button" class="forget-token" id="forget-token" hidden>Esquecer a chave do GitHub deste aparelho</button>
             </form>
         </div>

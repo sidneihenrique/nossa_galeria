@@ -319,11 +319,39 @@ main {
     background-color: var(--sand-pale);
 }
 
-.card-front .photo img {
+.card-front .photo img,
+.card-front .photo video {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+/* O toque vai para o link (abre o Fancybox), não para o vídeo */
+.card-front .photo video {
+    pointer-events: none;
+}
+
+.play-badge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background-color: var(--white);
+    box-shadow: 0 4px 12px var(--shadow);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.play-badge ion-icon {
+    margin-left: 4px; /* centro visual do triângulo */
+    font-size: 24px;
+    color: var(--pink);
 }
 
 .photo-placeholder {
@@ -915,7 +943,8 @@ textarea::placeholder {
     gap: 12px;
 }
 
-.photo-description img {
+.photo-description img,
+.photo-description video {
     flex: none;
     width: 64px;
     height: 80px;
