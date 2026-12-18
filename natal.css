@@ -1,9 +1,11 @@
 /* Tema de Natal. Carregado depois do styles.css, só troca cores e acrescenta enfeites.
-   Para tirar: apague natal.css, natal.js, assets/natal-gorro.svg e as linhas
-   marcadas com "Natal" no index.html. */
+   Para tirar: apague natal.css, natal.js, os assets/natal-*.svg e os trechos
+   marcados com "Natal" no index.html. */
 
 :root {
     --pine: #0F3D2E;
+    --pine-mid: #1B5A43;
+    --pine-dark: #08261C;
     --pine-light: #2E8B57;
     --gold: #F2C14E;
     --gold-soft: #F7DF9E;
@@ -163,13 +165,205 @@ header .stickers .hat-wrapper:last-child .santa-hat {
     }
 }
 
+/* =====================
+   Abertura (some sozinha depois de 7s ou com um toque)
+   ===================== */
+
+.christmas-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    overflow: hidden;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 40%, var(--pine-mid) 0%, var(--pine-dark) 80%);
+    text-align: center;
+    cursor: pointer;
+    animation: intro-leave 0.6s ease 7s forwards;
+}
+
+.christmas-intro.is-leaving {
+    animation: intro-skip 0.4s ease forwards;
+}
+
+/* A árvore cresce do chão; estrela e lâmpadas entram depois */
+.christmas-intro .tree {
+    position: relative;
+    height: 44vh;
+    max-height: 400px;
+    aspect-ratio: 5 / 6;
+    transform-origin: 50% 100%;
+    animation: tree-grow 1.2s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.christmas-intro .tree img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.christmas-intro .star {
+    position: absolute;
+    top: -4%;
+    left: 40%;
+    width: 20%;
+    aspect-ratio: 1;
+    background-color: var(--gold);
+    clip-path: polygon(50% 0%, 62% 34%, 98% 35%, 69% 57%, 79% 92%, 50% 71%, 21% 92%, 31% 57%, 2% 35%, 38% 34%);
+    animation: star-pop 0.8s cubic-bezier(0.3, 1.6, 0.5, 1) 1.1s both;
+}
+
+.christmas-intro .bulbs span {
+    --bulb: var(--pink);
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--bulb);
+    box-shadow: 0 0 12px 2px var(--bulb);
+    animation: bulb-on 0.4s ease 1.4s backwards, christmas-blink 1.6s ease-in-out 1.8s infinite;
+}
+
+.christmas-intro .bulbs span:nth-child(3n + 2) { --bulb: var(--gold); }
+.christmas-intro .bulbs span:nth-child(3n + 3) { --bulb: var(--bulb-blue); }
+.christmas-intro .bulbs span:nth-child(even) { animation-delay: 1.6s, 2.6s; }
+
+.christmas-intro .bulbs span:nth-child(1) { top: 28%; left: 38%; }
+.christmas-intro .bulbs span:nth-child(2) { top: 30%; left: 49%; }
+.christmas-intro .bulbs span:nth-child(3) { top: 28%; left: 59%; }
+.christmas-intro .bulbs span:nth-child(4) { top: 53%; left: 30%; }
+.christmas-intro .bulbs span:nth-child(5) { top: 56%; left: 42%; }
+.christmas-intro .bulbs span:nth-child(6) { top: 56%; left: 55%; }
+.christmas-intro .bulbs span:nth-child(7) { top: 52%; left: 68%; }
+.christmas-intro .bulbs span:nth-child(8) { top: 76%; left: 21%; }
+.christmas-intro .bulbs span:nth-child(9) { top: 79%; left: 34%; }
+.christmas-intro .bulbs span:nth-child(10) { top: 81%; left: 48%; }
+.christmas-intro .bulbs span:nth-child(11) { top: 79%; left: 62%; }
+.christmas-intro .bulbs span:nth-child(12) { top: 75%; left: 76%; }
+
+/* O trenó cruza a tela da esquerda para a direita, subindo */
+.christmas-intro .sleigh {
+    position: absolute;
+    top: 12vh;
+    left: 0;
+    z-index: 2;
+    width: 240px;
+    animation: sleigh-fly 4.4s linear 1.6s both;
+}
+
+.christmas-intro .sleigh img {
+    display: block;
+    width: 100%;
+    height: auto;
+    animation: sleigh-bob 0.8s ease-in-out infinite alternate;
+}
+
+.christmas-intro .greeting {
+    font-family: 'Dancing Script', cursive;
+    font-weight: 700;
+    font-size: 56px;
+    line-height: 1.2;
+    color: var(--gold);
+    animation: greeting-in 0.8s ease 1.8s both;
+}
+
+.christmas-intro .message {
+    font-family: 'Caveat', cursive;
+    font-size: 24px;
+    line-height: 1.2;
+    color: var(--light);
+    animation: greeting-in 0.8s ease 2.2s both;
+}
+
+.christmas-intro .enter-button {
+    height: 44px;
+    margin-top: 12px;
+    padding: 0 24px;
+    border: 2px solid var(--gold);
+    border-radius: 999px;
+    background-color: transparent;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gold-soft);
+    cursor: pointer;
+    animation: greeting-in 0.8s ease 2.6s both;
+}
+
+@keyframes intro-leave {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes intro-skip {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@keyframes tree-grow {
+    from {
+        opacity: 0;
+        transform: scale(0.2, 0);
+    }
+}
+
+@keyframes star-pop {
+    from {
+        opacity: 0;
+        transform: scale(0) rotate(-180deg);
+    }
+}
+
+@keyframes bulb-on {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes sleigh-fly {
+    from {
+        transform: translate3d(-260px, 8vh, 0) rotate(-4deg);
+    }
+    to {
+        transform: translate3d(calc(100vw + 20px), -6vh, 0) rotate(-4deg);
+    }
+}
+
+@keyframes sleigh-bob {
+    to {
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes greeting-in {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .snow {
         display: none;
     }
 
-    .christmas-lights li::after {
-        animation: none;
+    .christmas-lights li::after,
+    .christmas-intro *,
+    .christmas-intro .bulbs span {
+        animation: none !important;
+    }
+
+    /* Abertura parada: o trenó fica no alto, no meio */
+    .christmas-intro .sleigh {
+        left: calc(50% - 120px);
+        top: 8vh;
     }
 }
 

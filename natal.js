@@ -1,4 +1,4 @@
-// Tema de Natal: cria os enfeites (pisca-pisca, gorros e neve). O visual e o
+// Tema de Natal: cria os enfeites (pisca-pisca, gorros e neve) e fecha a abertura. O visual e o
 // prefers-reduced-motion ficam no natal.css, que também explica como tirar o tema.
 (() => {
     'use strict';
@@ -32,7 +32,7 @@
         });
     }
 
-    function addSnow() {
+    function addSnow(container) {
         const snow = document.createElement('div');
         snow.className = 'snow';
         snow.setAttribute('aria-hidden', 'true');
@@ -47,10 +47,23 @@
             flake.style.setProperty('--delay', `${-random(0, duration)}s`);
             snow.append(flake);
         }
-        document.body.append(snow);
+        container.append(snow);
     }
 
+    // A abertura some sozinha pelo natal.css; aqui um toque adianta e ela sai da página
+    function setUpIntro() {
+        const intro = document.getElementById('christmas-intro');
+        if (!intro) return;
+
+        addSnow(intro);
+        intro.addEventListener('click', () => intro.classList.add('is-leaving'));
+        intro.addEventListener('animationend', (event) => {
+            if (event.target === intro) intro.remove();
+        });
+    }
+
+    setUpIntro();
     addLights();
     addHats();
-    addSnow();
+    addSnow(document.body);
 })();
