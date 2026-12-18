@@ -78,6 +78,10 @@
                         <p class="description"></p>
                         <div class="bottom">
                             <span class="photo-number"></span>
+                            <button type="button" class="edit-button">
+                                <ion-icon name="pencil"></ion-icon>
+                                Editar
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -171,6 +175,68 @@
             </form>
         </div>
     </aside>
+
+    <!-- Tela de edição (abre pelo botão Editar, no verso do card) -->
+    <aside id="edit" class="upload-sheet" aria-label="Editar">
+        <a href="#" class="backdrop" aria-label="Fechar"></a>
+
+        <div class="sheet">
+            <div class="handle"></div>
+
+            <div class="sheet-header">
+                <h2 id="edit-title">EDITAR FOTO</h2>
+                <a href="#" class="close-button" aria-label="Fechar">
+                    <ion-icon name="close"></ion-icon>
+                </a>
+            </div>
+
+            <form action="#" class="upload-form" id="edit-form" novalidate>
+                <div class="edit-preview" id="edit-preview"></div>
+
+                <div class="field" id="edit-token-field" hidden>
+                    <span class="field-label">CHAVE DO GITHUB</span>
+                    <input type="password" name="token" class="text-input" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-label="Chave do GitHub">
+                    <span class="field-help">Só na primeira vez neste aparelho. É a mesma chave usada para enviar fotos.</span>
+                </div>
+
+                <div class="field">
+                    <span class="field-label">DATA</span>
+                    <div class="date-row">
+                        <input type="date" name="data" class="date-input" aria-label="Data">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <div class="top">
+                        <span class="field-label">DESCRIÇÃO</span>
+                        <span class="counter" id="edit-counter">até 280</span>
+                    </div>
+                    <textarea name="descricao" rows="3" maxlength="280" placeholder="O que aconteceu nesse dia?" aria-label="Descrição"></textarea>
+                </div>
+
+                <p class="form-status" id="edit-status" role="alert" hidden></p>
+
+                <button type="submit" class="save-button">Salvar</button>
+                <button type="button" class="delete-button" id="delete-button">
+                    <ion-icon name="trash-outline"></ion-icon>
+                    <span>Excluir foto</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Confirmação de exclusão -->
+    <dialog class="confirm-dialog" id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-text">
+        <div class="content">
+            <span class="emoji" aria-hidden="true">😢</span>
+            <h2 id="delete-title">Excluir esta foto?</h2>
+            <p id="delete-text">Ela vai sair do nosso álbum e não dá para desfazer por aqui.</p>
+            <div class="actions">
+                <button type="button" class="cancel-button" id="delete-cancel" autofocus>Cancelar</button>
+                <button type="button" class="confirm-button" id="delete-confirm">Excluir</button>
+            </div>
+        </div>
+    </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

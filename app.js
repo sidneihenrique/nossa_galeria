@@ -35,6 +35,20 @@
     const saveButton = form.querySelector('.save-button');
     const toast = document.getElementById('toast');
 
+    const editForm = document.getElementById('edit-form');
+    const editTitle = document.getElementById('edit-title');
+    const editPreview = document.getElementById('edit-preview');
+    const editTokenField = document.getElementById('edit-token-field');
+    const editCounter = document.getElementById('edit-counter');
+    const editStatus = document.getElementById('edit-status');
+    const editSaveButton = editForm.querySelector('.save-button');
+    const deleteButton = document.getElementById('delete-button');
+    const deleteDialog = document.getElementById('delete-dialog');
+    const deleteTitle = document.getElementById('delete-title');
+    const deleteText = document.getElementById('delete-text');
+    const deleteCancel = document.getElementById('delete-cancel');
+    const deleteConfirm = document.getElementById('delete-confirm');
+
     let photos = [];
 
     // =====================
@@ -95,7 +109,7 @@
         const entries = await Promise.all((manifest.fotos || []).map(async (entry) => {
             let info = { date: null, description: '' };
             try {
-                const response = await fetch(`./uploads/${encodeURIComponent(entry.info)}`);
+                const response = await fetch(`./uploads/${encodeURIComponent(entry.info)}`, { cache: 'no-cache' }); // pode ter sido editado
                 if (response.ok) info = parseInfoText(await response.text());
             } catch (error) { /* mostra a foto mesmo sem o .txt */ }
 
@@ -236,6 +250,7 @@
         card.querySelector('.date').textContent = dateText;
         card.querySelector('.description').textContent = description;
         card.querySelector('.photo-number').textContent = `Nº ${pad(number)}`;
+        card.querySelector('.edit-button').addEventListener('click', () => openEditor(photo));
 
         return card;
     }
@@ -277,9 +292,10 @@
         dateInput.max = toIsoDate(now);
     }
 
+    const counterText = (length) => (length ? `${length}/280` : 'até 280');
+
     function updateCounter() {
-        const length = descInput.value.length;
-        counter.textContent = length ? `${length}/280` : 'até 280';
+        counter.textContent = counterText(descInput.value.length);
     }
 
     const MAX_FILES = 20;
@@ -452,6 +468,7 @@
     function updateTokenField() {
         const hasToken = Boolean(getToken());
         tokenField.hidden = hasToken;
+        editTokenField.hidden = hasToken;
         forgetTokenButton.hidden = !hasToken;
     }
 
@@ -511,9 +528,48 @@
         }
     }
 
+    // Faz um commit com o manifest.json e os arquivos que change(manifest) devolver.
+    // Se alguém publicar ao mesmo tempo, o branch anda e a gente refaz o commit em cima.
+    async function commitChange(token, message, change) {
+        const { branch, uploadsPath } = config.github;
+
+        for (let attempt = 1; ; attempt++) {
+            const ref = await github(token, `/git/ref/heads/${branch}`);
+            const head = ref.object.sha;
+            const commit = await github(token, `/git/commits/${head}`);
+
+            const manifest = await readRemoteManifest(token, head);
+            const files = change(manifest);
+            if (!files) return; // nada para mudar
+
+            const tree = await github(token, '/git/trees', {
+                method: 'POST',
+                body: JSON.stringify({
+                    base_tree: commit.tree.sha,
+                    tree: [...files, { path: 'manifest.json', content: JSON.stringify(manifest, null, 4) + '\n' }]
+                        .map((file) => ({ ...file, path: `${uploadsPath}/${file.path}`, mode: '100644', type: 'blob' })),
+                }),
+            });
+
+            const newCommit = await github(token, '/git/commits', {
+                method: 'POST',
+                body: JSON.stringify({ message, tree: tree.sha, parents: [head] }),
+            });
+
+            try {
+                await github(token, `/git/refs/heads/${branch}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ sha: newCommit.sha }),
+                });
+                return;
+            } catch (error) {
+                if (error.status !== 422 || attempt >= 3) throw error;
+            }
+        }
+    }
+
     // items: [{ name, media, isVideo, extension, infoText }] — tudo vai no mesmo commit
     async function uploadToGithub(token, items, onProgress = () => {}) {
-        const { branch, uploadsPath } = config.github;
         const files = items.map((item) => ({
             ...item,
             mediaFile: `${item.name}.${item.extension}`,
@@ -533,47 +589,38 @@
         const videos = files.filter((file) => file.isVideo).length;
         const message = `Adiciona ${countText(files.length - videos, videos, ' e ')}\n\n${names.join('\n')}`;
 
-        // Se alguém publicar ao mesmo tempo, o branch anda e a gente refaz o commit em cima
-        for (let attempt = 1; ; attempt++) {
-            const ref = await github(token, `/git/ref/heads/${branch}`);
-            const head = ref.object.sha;
-            const commit = await github(token, `/git/commits/${head}`);
-
-            const manifest = await readRemoteManifest(token, head);
+        await commitChange(token, message, (manifest) => {
             const newInfos = new Set(files.map((file) => file.infoFile));
             manifest.fotos = manifest.fotos.filter((entry) => !newInfos.has(entry.info));
             files.forEach((file) => manifest.fotos.push({ [file.isVideo ? 'video' : 'imagem']: file.mediaFile, info: file.infoFile }));
             manifest.fotos.sort((a, b) => b.info.localeCompare(a.info));
 
-            const tree = await github(token, '/git/trees', {
-                method: 'POST',
-                body: JSON.stringify({
-                    base_tree: commit.tree.sha,
-                    tree: [
-                        ...files.flatMap((file) => [
-                            { path: `${uploadsPath}/${file.mediaFile}`, mode: '100644', type: 'blob', sha: file.blobSha },
-                            { path: `${uploadsPath}/${file.infoFile}`, mode: '100644', type: 'blob', content: file.infoText },
-                        ]),
-                        { path: `${uploadsPath}/manifest.json`, mode: '100644', type: 'blob', content: JSON.stringify(manifest, null, 4) + '\n' },
-                    ],
-                }),
-            });
+            return files.flatMap((file) => [
+                { path: file.mediaFile, sha: file.blobSha },
+                { path: file.infoFile, content: file.infoText },
+            ]);
+        });
+    }
 
-            const newCommit = await github(token, '/git/commits', {
-                method: 'POST',
-                body: JSON.stringify({ message, tree: tree.sha, parents: [head] }),
-            });
-
-            try {
-                await github(token, `/git/refs/heads/${branch}`, {
-                    method: 'PATCH',
-                    body: JSON.stringify({ sha: newCommit.sha }),
-                });
-                return;
-            } catch (error) {
-                if (error.status !== 422 || attempt >= 3) throw error;
+    async function updateOnGithub(token, photo, infoText) {
+        const infoFile = `${photo.name}.txt`;
+        await commitChange(token, `Edita ${photo.isVideo ? '1 vídeo' : '1 foto'}\n\n${photo.name}`, (manifest) => {
+            if (!manifest.fotos.some((entry) => entry.info === infoFile)) {
+                throw new Error('Não encontrei mais este arquivo no álbum. Ele pode ter sido excluído em outro aparelho.');
             }
-        }
+            return [{ path: infoFile, content: infoText }];
+        });
+    }
+
+    async function deleteFromGithub(token, photo) {
+        const infoFile = `${photo.name}.txt`;
+        await commitChange(token, `Exclui ${photo.isVideo ? '1 vídeo' : '1 foto'}\n\n${photo.name}`, (manifest) => {
+            const entry = manifest.fotos.find((item) => item.info === infoFile);
+            if (!entry) return null; // já foi excluído em outro aparelho
+            manifest.fotos = manifest.fotos.filter((item) => item !== entry);
+            // sha null apaga o arquivo
+            return [entry.video || entry.imagem, infoFile].map((path) => ({ path, sha: null }));
+        });
     }
 
     async function handleSubmit(event) {
@@ -670,6 +717,145 @@
         } finally {
             saveButton.disabled = false;
             saveButton.textContent = 'Guardar';
+        }
+    }
+
+    // =====================
+    // Edição e exclusão
+    // =====================
+
+    let editing = null; // foto ou vídeo aberto na tela de edição
+
+    function showEditStatus(message) {
+        editStatus.textContent = message;
+        editStatus.hidden = !message;
+    }
+
+    function updateEditCounter() {
+        editCounter.textContent = counterText(editForm.elements.descricao.value.length);
+    }
+
+    function openEditor(photo) {
+        editing = photo;
+        const noun = photo.isVideo ? 'vídeo' : 'foto';
+
+        let media;
+        if (photo.isVideo) {
+            media = createVideoThumb(photo.src);
+            media.controls = true;
+        } else {
+            media = document.createElement('img');
+            media.src = photo.src;
+            media.alt = photo.description || 'Foto que está sendo editada';
+        }
+        editPreview.replaceChildren(media);
+
+        editTitle.textContent = `EDITAR ${noun.toUpperCase()}`;
+        deleteButton.querySelector('span').textContent = `Excluir ${noun}`;
+        deleteTitle.textContent = photo.isVideo ? 'Excluir este vídeo?' : 'Excluir esta foto?';
+        deleteText.textContent = `${photo.isVideo ? 'Ele' : 'Ela'} vai sair do nosso álbum e não dá para desfazer por aqui.`;
+
+        editForm.elements.token.value = '';
+        editForm.elements.data.value = photo.date;
+        editForm.elements.data.max = toIsoDate(new Date());
+        editForm.elements.descricao.value = photo.description;
+        updateEditCounter();
+        updateTokenField();
+        showEditStatus('');
+        location.hash = 'edit';
+    }
+
+    // Só fecha se a pessoa ainda estiver na tela deste item
+    function closeEditor(photo) {
+        if (editing === photo && location.hash === '#edit') location.hash = '';
+    }
+
+    function editToken() {
+        const token = getToken() || editForm.elements.token.value.trim();
+        if (!token) showEditStatus('Cole a chave do GitHub para editar ou excluir por aqui.');
+        return token;
+    }
+
+    function setEditBusy(busy) {
+        [editSaveButton, deleteButton, deleteCancel, deleteConfirm].forEach((button) => { button.disabled = busy; });
+    }
+
+    function handleEditError(error) {
+        if ([401, 403, 404].includes(error.status)) {
+            forgetToken();
+            updateTokenField();
+        }
+        showEditStatus(error.message);
+    }
+
+    async function handleEditSubmit(event) {
+        event.preventDefault();
+        showEditStatus('');
+
+        const photo = editing;
+        if (!photo || editSaveButton.disabled) return;
+
+        const date = editForm.elements.data.value;
+        const description = editForm.elements.descricao.value.trim();
+        if (!parseIsoDate(date)) {
+            showEditStatus('Escolha a data.');
+            return;
+        }
+        if (date === photo.date && description === photo.description) {
+            closeEditor(photo);
+            return;
+        }
+
+        const token = editToken();
+        if (!token) return;
+
+        setEditBusy(true);
+        editSaveButton.textContent = 'Salvando…';
+        try {
+            await updateOnGithub(token, photo, buildInfoText(date, description));
+            saveToken(token);
+            Object.assign(photo, { date, description });
+            render();
+            updateTokenField();
+            closeEditor(photo);
+            showToast('Alterações salvas! Em alguns minutos aparecem no site para todo mundo.');
+        } catch (error) {
+            handleEditError(error);
+        } finally {
+            setEditBusy(false);
+            editSaveButton.textContent = 'Salvar';
+        }
+    }
+
+    function askToDelete() {
+        showEditStatus('');
+        if (editing && editToken()) deleteDialog.showModal();
+    }
+
+    async function handleDelete() {
+        const photo = editing;
+        const token = editToken();
+        if (!photo || !token) {
+            deleteDialog.close();
+            return;
+        }
+
+        setEditBusy(true);
+        deleteConfirm.textContent = 'Excluindo…';
+        try {
+            await deleteFromGithub(token, photo);
+            saveToken(token);
+            photos = photos.filter((item) => item !== photo);
+            render();
+            updateTokenField();
+            closeEditor(photo);
+            showToast(`${photo.isVideo ? 'Vídeo excluído' : 'Foto excluída'}. Em alguns minutos some do site para todo mundo.`);
+        } catch (error) {
+            handleEditError(error);
+        } finally {
+            deleteDialog.close();
+            setEditBusy(false);
+            deleteConfirm.textContent = 'Excluir';
         }
     }
 
@@ -773,12 +959,25 @@
     fileInput.addEventListener('change', updateSelection);
     sameDescToggle.addEventListener('change', updateDescriptionMode);
     form.addEventListener('submit', handleSubmit);
+    editForm.addEventListener('submit', handleEditSubmit);
+    editForm.elements.descricao.addEventListener('input', updateEditCounter);
+    deleteButton.addEventListener('click', askToDelete);
+    deleteCancel.addEventListener('click', () => deleteDialog.close());
+    deleteConfirm.addEventListener('click', handleDelete);
+    // Esc não fecha o modal no meio da exclusão
+    deleteDialog.addEventListener('cancel', (event) => {
+        if (deleteConfirm.disabled) event.preventDefault();
+    });
+    // Página aberta direto em #edit: não há nada escolhido para editar
+    if (location.hash === '#edit') location.hash = '';
     window.addEventListener('hashchange', () => {
         if (location.hash === '#upload') {
             updateTodayLabel();
             updateTokenField();
             showStatus('');
         }
+        // Ao sair da edição, para o vídeo da prévia
+        if (location.hash !== '#edit') editPreview.replaceChildren();
     });
 
     if (window.Fancybox) {
