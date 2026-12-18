@@ -36,6 +36,10 @@
         <section class="gallery">
             <div class="gallery-header">
                 <h2>NOSSAS FOTOS</h2>
+                <a href="#filter" class="filter-button" id="filter-button" aria-label="Filtrar por data">
+                    <ion-icon name="calendar-outline"></ion-icon>
+                    <span>Data</span>
+                </a>
                 <div class="gallery-tools">
                     <span class="count" id="photo-count">carregando…</span>
                     <button type="button" class="sort-button" id="sort-button" aria-label="Ordem: mais recentes primeiro">
@@ -48,6 +52,11 @@
             <p class="gallery-empty" id="gallery-empty" hidden>
                 Nenhuma foto ainda. Toque no <strong>+</strong> para guardar a primeira.
             </p>
+
+            <div class="gallery-empty" id="filter-empty" hidden>
+                <p>Nada guardado nessa data.</p>
+                <button type="button" class="clear-filter">Limpar filtro</button>
+            </div>
 
             <div class="card-grid" id="card-grid"></div>
         </section>
@@ -172,6 +181,49 @@
 
                 <button type="submit" class="save-button">Guardar</button>
                 <button type="button" class="forget-token" id="forget-token" hidden>Esquecer a chave do GitHub deste aparelho</button>
+            </form>
+        </div>
+    </aside>
+
+    <!-- Filtro por data (abre com #filter) -->
+    <aside id="filter" class="upload-sheet" aria-label="Filtrar por data">
+        <a href="#" class="backdrop" aria-label="Fechar"></a>
+
+        <div class="sheet">
+            <div class="handle"></div>
+
+            <div class="sheet-header">
+                <h2>FILTRAR</h2>
+                <a href="#" class="close-button" aria-label="Fechar">
+                    <ion-icon name="close"></ion-icon>
+                </a>
+            </div>
+
+            <form action="#" class="upload-form" id="filter-form" novalidate>
+                <div class="filter-modes" role="radiogroup" aria-label="Tipo de filtro">
+                    <label><input type="radio" name="modo" value="dia" checked><span>Um dia</span></label>
+                    <label><input type="radio" name="modo" value="intervalo"><span>Intervalo</span></label>
+                </div>
+
+                <label class="field" data-mode="dia">
+                    <span class="field-label">DIA</span>
+                    <span class="date-row"><input type="date" name="dia" class="date-input"></span>
+                </label>
+
+                <label class="field" data-mode="intervalo" hidden>
+                    <span class="field-label">DE</span>
+                    <span class="date-row"><input type="date" name="de" class="date-input"></span>
+                </label>
+
+                <label class="field" data-mode="intervalo" hidden>
+                    <span class="field-label">ATÉ</span>
+                    <span class="date-row"><input type="date" name="ate" class="date-input"></span>
+                </label>
+
+                <p class="form-status" id="filter-status" role="alert" hidden></p>
+
+                <button type="submit" class="save-button">Filtrar</button>
+                <button type="button" class="clear-filter" id="clear-filter" hidden>Limpar filtro</button>
             </form>
         </div>
     </aside>

@@ -238,6 +238,49 @@ main {
     color: var(--pink);
 }
 
+/* No celular fica na linha do título; em telas largas, junto da contagem */
+.filter-button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 160px;
+    height: 32px;
+    margin-left: auto;
+    padding: 0 8px;
+    border: 2px solid var(--border);
+    border-radius: 999px;
+    background-color: var(--white);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: border-color 0.2s;
+}
+
+.filter-button:hover {
+    border-color: var(--pink);
+}
+
+.filter-button span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.filter-button ion-icon {
+    flex: none;
+    font-size: 16px;
+    color: var(--pink);
+}
+
+.filter-button.is-active {
+    border-color: var(--pink);
+    background-color: var(--pink);
+}
+
+.filter-button.is-active span,
+.filter-button.is-active ion-icon {
+    color: var(--white);
+}
+
 /* Área com scroll: ocupa a largura toda (barra de rolagem na borda da tela),
    com as fotos centralizadas em até 1024px como antes */
 .card-grid {
@@ -530,6 +573,11 @@ main {
     font-size: 22px;
     text-align: center;
     color: var(--brown-light);
+}
+
+.gallery-empty p {
+    font-family: inherit;
+    color: inherit;
 }
 
 .gallery-empty strong {
@@ -1023,6 +1071,62 @@ textarea::placeholder {
     font-size: 14px;
     font-weight: 500;
     color: var(--red);
+}
+
+/* =====================
+   Filtro por data
+   ===================== */
+
+.filter-modes {
+    display: flex;
+    gap: 8px;
+}
+
+.filter-modes label {
+    position: relative;
+    flex: 1;
+    cursor: pointer;
+}
+
+.filter-modes input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.filter-modes span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    background-color: var(--white);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.filter-modes input:checked + span {
+    border-color: var(--pink);
+    background-color: var(--pink);
+    color: var(--white);
+}
+
+.filter-modes input:focus-visible + span {
+    outline: 2px solid var(--brown);
+    outline-offset: 2px;
+}
+
+.clear-filter {
+    align-self: center;
+    padding: 12px;
+    border: none;
+    background: none;
+    font-size: 14px;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 /* =====================

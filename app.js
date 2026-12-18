@@ -13,6 +13,11 @@
     const countLabel = document.getElementById('photo-count');
     const emptyMessage = document.getElementById('gallery-empty');
     const sortButton = document.getElementById('sort-button');
+    const filterButton = document.getElementById('filter-button');
+    const filterForm = document.getElementById('filter-form');
+    const filterStatus = document.getElementById('filter-status');
+    const filterEmpty = document.getElementById('filter-empty');
+    const clearFilterButton = document.getElementById('clear-filter');
 
     const form = document.getElementById('upload-form');
     const fileInput = form.elements.foto;
@@ -158,23 +163,103 @@
         grid.scrollTop = 0;
     }
 
+    // =====================
+    // Filtro por data (um dia ou intervalo)
+    // =====================
+
+    let dateFilter = null; // { from, to } em AAAA-MM-DD; vazio = sem limite daquele lado
+
+    const matchesFilter = (date) => !dateFilter
+        || ((!dateFilter.from || date >= dateFilter.from) && (!dateFilter.to || date <= dateFilter.to));
+
+    // "05/12" no ano atual, "05/12/25" nos outros
+    function shortDate(iso) {
+        const [year, month, day] = iso.split('-');
+        return Number(year) === new Date().getFullYear() ? `${day}/${month}` : `${day}/${month}/${year.slice(2)}`;
+    }
+
+    function filterText() {
+        const { from, to } = dateFilter;
+        if (from === to) return shortDate(from);
+        if (!to) return `desde ${shortDate(from)}`;
+        if (!from) return `até ${shortDate(to)}`;
+        return `${shortDate(from)}–${shortDate(to)}`;
+    }
+
+    function setFilter(filter) {
+        dateFilter = filter;
+        const text = filter ? filterText() : 'Data';
+        filterButton.querySelector('span').textContent = text;
+        filterButton.classList.toggle('is-active', Boolean(filter));
+        filterButton.setAttribute('aria-label', filter ? `Filtro de data: ${text}. Alterar` : 'Filtrar por data');
+        clearFilterButton.hidden = !filter;
+        render();
+        grid.scrollTop = 0;
+    }
+
+    function clearFilter() {
+        filterForm.reset();
+        updateFilterMode();
+        setFilter(null);
+        if (location.hash === '#filter') location.hash = '';
+    }
+
+    function updateFilterMode() {
+        const mode = filterForm.elements.modo.value;
+        filterForm.querySelectorAll('[data-mode]').forEach((field) => { field.hidden = field.dataset.mode !== mode; });
+        showFilterStatus('');
+    }
+
+    function showFilterStatus(message) {
+        filterStatus.textContent = message;
+        filterStatus.hidden = !message;
+    }
+
+    function handleFilterSubmit(event) {
+        event.preventDefault();
+        const { modo, dia, de, ate } = filterForm.elements;
+        const isRange = modo.value === 'intervalo';
+        let from = isRange ? de.value : dia.value;
+        let to = isRange ? ate.value : dia.value;
+
+        if (!from && !to) {
+            showFilterStatus(isRange ? 'Escolha pelo menos uma das datas.' : 'Escolha um dia.');
+            return;
+        }
+        // Datas trocadas: conserta em vez de não achar nada
+        if (from && to && from > to) {
+            [from, to] = [to, from];
+            de.value = from;
+            ate.value = to;
+        }
+
+        showFilterStatus('');
+        setFilter({ from, to });
+        location.hash = '';
+    }
+
     function render() {
         sortPhotos();
         // Nº 01 é sempre a foto mais antiga, qualquer que seja a ordem na tela
-        const cards = photos.map((photo, index) => createCard(photo, photos.length - index));
+        const visible = photos.filter((photo) => matchesFilter(photo.date));
+        const cards = photos.flatMap((photo, index) => (
+            matchesFilter(photo.date) ? [createCard(photo, photos.length - index)] : []
+        ));
         if (oldestFirst) cards.reverse();
         grid.replaceChildren(...cards);
 
         emptyMessage.hidden = photos.length > 0;
+        filterEmpty.hidden = photos.length === 0 || visible.length > 0;
+        updateHeader(); // com menos cards a grade pode voltar ao topo
 
-        if (photos.length === 0) {
+        if (visible.length === 0) {
             countLabel.textContent = '0 fotos';
         } else {
             const oldest = parseIsoDate(photos[photos.length - 1].date);
-            const videos = photos.filter((photo) => photo.isVideo).length;
-            const total = countText(photos.length - videos, videos, ' · ');
-            // Com vídeos o texto já fica comprido, então sai o "desde"
-            countLabel.textContent = oldest && !videos
+            const videos = visible.filter((photo) => photo.isVideo).length;
+            const total = countText(visible.length - videos, videos, ' · ');
+            // Com vídeos o texto já fica comprido, então sai o "desde"; com filtro ele não faz sentido
+            countLabel.textContent = oldest && !videos && !dateFilter
                 ? `${total} · desde ${MONTHS_SHORT[oldest.getMonth()]} ${oldest.getFullYear()}`
                 : total;
         }
@@ -699,7 +784,9 @@
                     description: item.description,
                 });
             });
-            render();
+            // Um filtro ativo não pode esconder o que acabou de ser guardado
+            if (matchesFilter(isoDate)) render();
+            else clearFilter();
 
             form.reset();
             updateSelection();
@@ -948,6 +1035,9 @@
     updateTokenField();
     updateSortButton();
     sortButton.addEventListener('click', toggleSort);
+    filterForm.addEventListener('submit', handleFilterSubmit);
+    filterForm.addEventListener('change', updateFilterMode);
+    document.querySelectorAll('.clear-filter').forEach((button) => button.addEventListener('click', clearFilter));
     grid.addEventListener('scroll', updateHeader, { passive: true });
     descInput.addEventListener('input', updateCounter);
     forgetTokenButton.addEventListener('click', () => {
